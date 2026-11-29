@@ -304,3 +304,9 @@ to repair a host. Adding a daemon needs none of this: `<name> deploy <instance>`
 `doctor` compares every rendered file against what `install` would write now,
 and checks that both trees are still shared with the ops group and that the
 recorded extras are installed.
+
+## Releasing
+
+A release is an annotated tag `instrumentctl-X.Y.Z`; the package version comes
+from it, and pushing it posts the tag message to Slack. See
+[RELEASING.md](RELEASING.md).
