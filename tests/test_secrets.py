@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import sys
+import types
 
 import pytest
 
@@ -60,3 +62,43 @@ def test_quotes_and_comments_are_handled(paths: Paths) -> None:
     present = secrets_set(paths)
     assert present["DEMO_TOKEN"] == "quoted value"
     assert present["DEMO_OTHER"] == "bare"
+
+
+def _instrument_daemon(monkeypatch, **attributes: str) -> None:
+    """Install a fake ``demo.daemon``, the module the demo instrument's daemons share."""
+    package = types.ModuleType("demo")
+    package.__path__ = []
+    daemon = types.ModuleType("demo.daemon")
+    for name, value in attributes.items():
+        setattr(daemon, name, value)
+    monkeypatch.setitem(sys.modules, "demo", package)
+    monkeypatch.setitem(sys.modules, "demo.daemon", daemon)
+
+
+def test_the_broker_login_comes_from_the_instruments_daemon_module(
+        paths: Paths, monkeypatch) -> None:
+    _instrument_daemon(monkeypatch, BROKER_USER_ENV="DEMO_RABBITMQ_USER",
+                       BROKER_PASSWORD_ENV="DEMO_RABBITMQ_PASSWORD")
+    needed = required_secrets(paths)
+    assert needed["DEMO_RABBITMQ_USER"] == ["every daemon (broker login)"]
+    assert needed["DEMO_RABBITMQ_PASSWORD"] == ["every daemon (broker login)"]
+    # The deployed configs are still scanned alongside it
+    assert "DEMO_RED_PASSWORD" in needed
+
+
+def test_an_instrument_without_a_daemon_module_needs_no_broker_login(
+        paths: Paths, monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "demo", None)
+    needed = required_secrets(paths)
+    assert not any("broker" in reason for reasons in needed.values() for reason in reasons)
+    assert "DEMO_RED_PASSWORD" in needed
+
+
+def test_a_daemon_module_that_names_no_broker_variables_adds_none(
+        paths: Paths, monkeypatch) -> None:
+    _instrument_daemon(monkeypatch, BROKER_USER_ENV="DEMO_RABBITMQ_USER")
+    needed = required_secrets(paths)
+    assert needed["DEMO_RABBITMQ_USER"] == ["every daemon (broker login)"]
+    assert not any("broker" in reason
+                   for variable, reasons in needed.items()
+                   if variable != "DEMO_RABBITMQ_USER" for reason in reasons)

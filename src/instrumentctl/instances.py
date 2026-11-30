@@ -12,6 +12,7 @@ template unit reads.
 """
 from __future__ import annotations
 
+import importlib
 import os
 import re
 import socket
@@ -228,17 +229,26 @@ def _secret_keys(node: Any, suffix: str,
             yield from _secret_keys(value, suffix, path)
 
 
-def _broker_secrets() -> List[str]:
-    """Return the broker credential variables every daemon needs."""
-    # Deferred: importing hispec.daemon pulls in libby, and the CLI has to keep
-    # working on a host whose venv is broken, which is when doctor is run
+BROKER_SECRET_ATTRIBUTES = ("BROKER_USER_ENV", "BROKER_PASSWORD_ENV")
+
+
+def _broker_secrets(product: Product) -> List[str]:
+    """Return the broker credential variables every daemon needs.
+
+    They are named in the instrument's own ``<name>.daemon`` module, the base
+    its daemons share (e.g. ``hispec.daemon``), as ``BROKER_USER_ENV`` and
+    ``BROKER_PASSWORD_ENV``. An instrument without that module, or without
+    those names, has no broker login to report.
+    """
+    # Imported here, not at the top: it pulls in libby, and the CLI has to keep
+    # working on a host whose venv is broken, which is when doctor is run.
+    # Anything failing in that import means the same as no module at all.
     try:
-        from ..daemon import (  # pylint: disable=import-outside-toplevel
-            BROKER_PASSWORD_ENV, BROKER_USER_ENV,
-        )
-    except ImportError:
+        daemon = importlib.import_module(f"{product.name}.daemon")
+    except Exception:  # pylint: disable=broad-exception-caught
         return []
-    return [BROKER_USER_ENV, BROKER_PASSWORD_ENV]
+    names = (getattr(daemon, attribute, None) for attribute in BROKER_SECRET_ATTRIBUTES)
+    return [name for name in names if isinstance(name, str) and name]
 
 
 def required_secrets(paths: Paths) -> Dict[str, List[str]]:
@@ -248,7 +258,7 @@ def required_secrets(paths: Paths) -> Dict[str, List[str]]:
     which is how the installer's own list went stale.
     """
     needed: Dict[str, List[str]] = {
-        name: ["every daemon (broker login)"] for name in _broker_secrets()
+        name: ["every daemon (broker login)"] for name in _broker_secrets(paths.product)
     }
     for instance in deployed(paths):
         config = paths.config(instance)

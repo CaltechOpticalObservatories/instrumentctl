@@ -74,7 +74,13 @@ common keys with their defaults, ready to copy.
 
 Which credentials a host needs is deliberately not configured. It is derived
 from the deployed configs and from the daemon code that reads them, so it
-cannot go stale the way a hand-written list does.
+cannot go stale the way a hand-written list does:
+
+- every config key ending in `secrets.key_suffix` (`_env`) names a variable
+  that instance needs;
+- every daemon needs the broker login, whose variables the instrument's own
+  `<name>.daemon` module names as `BROKER_USER_ENV` and `BROKER_PASSWORD_ENV`
+  (e.g. `hispec.daemon`). An instrument without them has none to report.
 
 ## The deployment shape it assumes
 
