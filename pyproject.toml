@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=68", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "instrumentctl"
-version = "0.3.0"
+dynamic = ["version"]
 description = "Operator CLI for instruments whose daemons run as systemd template units"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -15,6 +15,17 @@ dependencies = [
 [project.optional-dependencies]
 dashboard = ["flask>=3.0", "waitress>=3.0"]
 test = ["pytest", "flask>=3.0", "waitress>=3.0"]
+
+# The version comes from the most recent instrumentctl-X.Y.Z git tag (see
+# RELEASING.md); untagged commits get X.Y.(Z+1).devN+g<sha>. The v0.1.0 to
+# v0.3.0 tags predate that naming and are still matched, so a commit after
+# them reads as 0.3.1.devN rather than 0.1.devN.
+[tool.setuptools_scm]
+tag_regex = "^(?:instrumentctl-|v)(?P<version>\\d+\\.\\d+\\.\\d+.*)$"
+fallback_version = "0.0.0+unknown"
+
+[tool.setuptools_scm.scm.git]
+describe_command = "git describe --dirty --tags --long --match 'instrumentctl-*' --match 'v[0-9]*'"
 
 [tool.setuptools.packages.find]
 where = ["src"]

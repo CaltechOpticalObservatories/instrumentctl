@@ -14,6 +14,9 @@ jobs:
         python-version: ["3.14"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # setuptools-scm reads the version from the tags
+          fetch-depth: 0
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
