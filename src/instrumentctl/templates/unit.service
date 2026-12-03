@@ -36,6 +36,9 @@ Restart=on-failure
 RestartSec=5
 TimeoutStopSec=10
 KillSignal=SIGTERM
+# SIGTERM only the daemon, so it stops any child processes in order itself;
+# whatever is left when it exits is still SIGKILLed
+KillMode=mixed
 
 # The daemon logs to stderr/stdout unless its YAML config sets logging.file,
 # so by default everything lands in the journal:
