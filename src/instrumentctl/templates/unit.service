@@ -15,7 +15,10 @@ StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
-Type=simple
+# exec, not simple: start fails when the venv's python cannot run, instead of
+# reporting started. The README compares the types, "Starting and stopping
+# a daemon"
+Type=exec
 User=@user@
 Group=@user@
 
@@ -31,14 +34,23 @@ EnvironmentFile=-@etc@/otel.env
 # be writable by User= above; the repo checkout is not
 WorkingDirectory=@logs@
 ExecStart=@venv@/bin/python3 @repo@/daemons/${@env_prefix@_DAEMON} -c @etc@/%i.yaml
+# print() reaches the journal at once; a crash in C code (a ctypes driver) or
+# an abort puts every thread's traceback there
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONFAULTHANDLER=1
 
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=10
+# A daemon still running after TimeoutStopSec gets SIGABRT, so its traceback
+# shows where it hung, then SIGKILL. The other modes (terminate, kill) are in
+# the README
+TimeoutStopFailureMode=abort
 KillSignal=SIGTERM
 # SIGTERM only the daemon, so it stops any child processes in order itself;
 # whatever is left when it exits is still SIGKILLed. The other modes
-# (control-group, process, none) are compared in the README, "Stopping a daemon"
+# (control-group, process, none) are compared in the README, "Starting and
+# stopping a daemon"
 KillMode=mixed
 
 # The daemon logs to stderr/stdout unless its YAML config sets logging.file,
