@@ -45,6 +45,12 @@ def test_the_unit_runs_the_right_thing_as_the_right_user(product: Product,
             "${DEMO_DAEMON} -c " + str(paths.etc) + "/%i.yaml") in unit
 
 
+def test_the_unit_lets_the_daemon_stop_its_own_children(product: Product,
+                                                         paths: Paths) -> None:
+    """A daemon that runs a child process stops it in order; systemd kills what is left."""
+    assert "KillMode=mixed" in _render("unit.service", product, paths)
+
+
 def test_the_polkit_rule_is_scoped_to_our_units_and_group(product: Product,
                                                           paths: Paths) -> None:
     rule = _render("polkit.rules", product, paths)
