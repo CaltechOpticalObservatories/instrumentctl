@@ -92,7 +92,7 @@ An instance is a name with three files behind it: `<repo>/systemd/instances/
 remove both deployed files, refusing a config that differs from the repo unless
 `--force`.
 
-### Stopping a daemon
+### Starting and stopping a daemon
 
 The template unit sets `KillMode=mixed`: on stop, systemd sends SIGTERM to the
 daemon only, then, once it exits or `TimeoutStopSec` (10 s) passes, SIGKILL
@@ -108,9 +108,35 @@ crashed daemon still never leaves a child behind. systemd's other modes:
 | `none` | nothing | nothing | stopping is left to `ExecStop=` (not recommended) |
 
 For daemons without child processes `mixed` and `control-group` behave the
-same. To change it for one instance, `sudo systemctl edit <name>@<instance>`
-and add `[Service]` with `KillMode=<mode>`; `systemctl show -p KillMode
-<name>@<instance>` shows what applies.
+same.
+
+A daemon still running when `TimeoutStopSec` passes is sent SIGABRT rather
+than SIGKILL (`TimeoutStopFailureMode=abort`). The unit sets
+`PYTHONFAULTHANDLER=1`, so Python then writes every thread's traceback, Python
+and C, to the journal, and `<name> logs <instance>` shows where the stop hung.
+The same traceback appears when a driver crashes in C. The host's crash handler
+(apport or systemd-coredump) may also keep a core dump. The other modes:
+
+| `TimeoutStopFailureMode` | After `TimeoutStopSec` | Use when |
+|---|---|---|
+| `abort` (ours) | SIGABRT and a traceback, then SIGKILL for what is left | a hung stop should say where it hung |
+| `terminate` (systemd's default) or `kill` | SIGKILL | nothing needs to know why |
+
+The unit is `Type=exec`: `<name> start` reports FAILED when the venv's python
+cannot run at all (a missing venv, a missing user). A daemon that starts and
+then exits on a bad config is reported started under any type; `<name>
+status` shows it. The other types:
+
+| `Type` | Start counts as done | Use when |
+|---|---|---|
+| `exec` (ours) | once the daemon's python is running | the daemon has no way to say it is ready |
+| `simple` | as soon as systemd forks, so a missing python still reads as started | never, now that `exec` exists |
+| `notify` | when the daemon sends `READY=1` (sd_notify) | the daemon can say its hardware is connected; libby does not send it yet |
+| `forking`, `oneshot`, `dbus`, `idle` | | not for these daemons |
+
+To change any of these for one instance, `sudo systemctl edit
+<name>@<instance>` and add the setting under `[Service]`; `systemctl show -p
+<Setting> <name>@<instance>` shows what applies.
 
 ## Hotfixes
 
