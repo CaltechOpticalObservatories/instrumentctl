@@ -92,6 +92,26 @@ An instance is a name with three files behind it: `<repo>/systemd/instances/
 remove both deployed files, refusing a config that differs from the repo unless
 `--force`.
 
+### Stopping a daemon
+
+The template unit sets `KillMode=mixed`: on stop, systemd sends SIGTERM to the
+daemon only, then, once it exits or `TimeoutStopSec` (10 s) passes, SIGKILL
+to every process of the unit still running. A daemon that runs a child
+process (a frame grabber, say) can stop it in its own order this way, and a
+crashed daemon still never leaves a child behind. systemd's other modes:
+
+| `KillMode` | SIGTERM goes to | SIGKILL goes to | Use when |
+|---|---|---|---|
+| `mixed` (ours) | the daemon | every remaining process | the daemon manages its children |
+| `control-group` (systemd's default) | every process of the unit | every remaining process | children may be stopped in any order; a child the daemon watches sees its stop as a crash |
+| `process` | the daemon | the daemon | children must outlive the unit (they are left running) |
+| `none` | nothing | nothing | stopping is left to `ExecStop=` (not recommended) |
+
+For daemons without child processes `mixed` and `control-group` behave the
+same. To change it for one instance, `sudo systemctl edit <name>@<instance>`
+and add `[Service]` with `KillMode=<mode>`; `systemctl show -p KillMode
+<name>@<instance>` shows what applies.
+
 ## Hotfixes
 
 An operator who has to change the code at night should not need to know the
