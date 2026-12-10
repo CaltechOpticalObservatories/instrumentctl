@@ -51,6 +51,16 @@ def test_the_unit_lets_the_daemon_stop_its_own_children(product: Product,
     assert "KillMode=mixed" in _render("unit.service", product, paths)
 
 
+def test_the_unit_reports_failed_starts_and_hung_stops(product: Product,
+                                                        paths: Paths) -> None:
+    """A python that cannot run fails the start; a hung stop leaves a traceback."""
+    unit = _render("unit.service", product, paths)
+    assert "Type=exec" in unit
+    assert "TimeoutStopFailureMode=abort" in unit
+    assert "Environment=PYTHONFAULTHANDLER=1" in unit
+    assert "Environment=PYTHONUNBUFFERED=1" in unit
+
+
 def test_the_polkit_rule_is_scoped_to_our_units_and_group(product: Product,
                                                           paths: Paths) -> None:
     rule = _render("polkit.rules", product, paths)
